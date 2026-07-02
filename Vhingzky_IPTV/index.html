@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+  <meta charset="UTF-8">
+  <title>IPTV Web App</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    body {
+      margin: 0; font-family: Arial, sans-serif;
+      background: #0d0d0d; color: #eee;
+      display: flex; height: 100vh;
+    }
+    #sidebar {
+      width: 250px; background: #1a1a1a; padding: 10px; overflow-y: auto;
+    }
+    #sidebar h2 { font-size: 18px; margin: 10px 0; }
+    #sidebar input {
+      width: 100%; padding: 6px; margin-bottom: 10px;
+      background: #333; border: none; color: #fff;
+    }
+    #sidebar ul { list-style: none; padding: 0; }
+    #sidebar li { margin: 5px 0; }
+    #sidebar button {
+      width: 100%; padding: 8px; background: #222; color: #fff;
+      border: none; cursor: pointer; text-align: left;
+    }
+    #sidebar button:hover { background: #444; }
+    #main {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    video {
+      width: 90%; max-width: 1000px; background: #000; border: 2px solid #333;
+    }
+    .fav-btn {
+      float: right; background: #444; color: gold; border: none; cursor: pointer; padding: 4px 6px;
+    }
+    .remove-btn {
+      float: right; background: #444; color: red; border: none; cursor: pointer; padding: 4px 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <h2>📺 Vhingzky_TV</h2>
+    <input type="text" id="searchBox" placeholder="Hanapin...">
+    <ul id="channelList"></ul>
+
+    <h2>⭐ Favorites</h2>
+    <ul id="favoritesList"></ul>
+  </div>
+
+  <div id="main">
+    <video id="iptvPlayer" controls autoplay></video>
+  </div>
+
+  <script>
+    var video = document.getElementById('iptvPlayer');
+    var channelList = document.getElementById('channelList');
+    var favoritesList = document.getElementById('favoritesList');
+    var searchBox = document.getElementById('searchBox');
+
+    var playlistUrl = 'https://raw.githubusercontent.com/Harleythetech/IPHTV/refs/heads/main/ph.m3u'; // Palitan ng iyong playlist URL
+
+    function playChannel(url) {
+      if (Hls.isSupported()) {
+        var hls = new Hls();
+        hls.loadSource(url);
+        hls.attachMedia(video);
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url;
+      }
+    }
+
+    function saveFavorites(favorites) {
+      localStorage.setItem('iptvFavorites', JSON.stringify(favorites));
+    }
+
+    function loadFavorites() {
+      var favorites = JSON.parse(localStorage.getItem('iptvFavorites')) || [];
+      favoritesList.innerHTML = '';
+      favorites.forEach((fav, index) => {
+        var li = document.createElement('li');
+        var btnPlay = document.createElement('button');
+        btnPlay.textContent = fav.name;
+        btnPlay.onclick = () => playChannel(fav.url);
+
+        var btnRemove = document.createElement('button');
+        btnRemove.textContent = '❌';
+        btnRemove.className = 'remove-btn';
+        btnRemove.onclick = () => {
+          favorites.splice(index, 1);
+          saveFavorites(favorites);
+          loadFavorites();
+        };
+
+        li.appendChild(btnPlay);
+        li.appendChild(btnRemove);
+        favoritesList.appendChild(li);
+      });
+    }
+
+    function addFavorite(name, url) {
+      var favorites = JSON.parse(localStorage.getItem('iptvFavorites')) || [];
+      if (!favorites.some(f => f.url === url)) {
+        favorites.push({ name, url });
+        saveFavorites(favorites);
+        loadFavorites();
+      }
+    }
+
+    // Parse M3U playlist
+    fetch(playlistUrl)
+      .then(response => response.text())
+      .then(data => {
+        var lines = data.split('\n');
+        var currentName = '';
+        lines.forEach(line => {
+          line = line.trim();
+          if (line.startsWith('#EXTINF')) {
+            var parts = line.split(',');
+            currentName = parts[1] || 'Unknown Channel';
+          } else if (line && !line.startsWith('#')) {
+            var url = line;
+            var li = document.createElement('li');
+            var btnPlay = document.createElement('button');
+            btnPlay.textContent = currentName;
+            btnPlay.onclick = () => playChannel(url);
+
+            var btnFav = document.createElement('button');
+            btnFav.textContent = '⭐';
+            btnFav.className = 'fav-btn';
+            btnFav.onclick = () => addFavorite(currentName, url);
+
+            li.appendChild(btnPlay);
+            li.appendChild(btnFav);
+            channelList.appendChild(li);
+          }
+        });
+        // Auto-play first channel
+        var firstButton = channelList.querySelector('button');
+        if (firstButton) firstButton.click();
+      });
+
+    // Search filter
+    searchBox.addEventListener('keyup', function() {
+      var filter = searchBox.value.toLowerCase();
+      var items = channelList.getElementsByTagName('li');
+      for (var i = 0; i < items.length; i++) {
+        var btn = items[i].getElementsByTagName('button')[0];
+        if (btn.textContent.toLowerCase().indexOf(filter) > -1) {
+          items[i].style.display = '';
+        } else {
+          items[i].style.display = 'none';
+        }
+      }
+    });
+
+    // Load favorites on page load
+    loadFavorites();
+  </script>
+</body>
+</html>
